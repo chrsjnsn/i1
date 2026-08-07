@@ -10,6 +10,12 @@
 <style>
   main { max-width: none; }
 
+  body {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
   header {
     display: flex;
     flex-wrap: wrap;
@@ -121,6 +127,45 @@
   @media (pointer: coarse) {
     .touch-only { display: block; }
     .no-touch { display: none; }
+  }
+
+  /* Keep the whole board + D-pad + hint on screen without scrolling on
+     phones — width is capped by dvh, not just vw, so short/wide viewports
+     (landscape, small phones) shrink the board instead of overflowing. */
+  @media (pointer: coarse) {
+    body {
+      height: 100dvh;
+      padding: .75rem;
+      display: flex;
+      flex-direction: column;
+    }
+
+    main {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    header { margin-bottom: .5em; }
+
+    /* Capped by whichever is tightest: the board's own max size, the
+       viewport width, or the height left over after the header, D-pad,
+       and hint (~23rem of fixed-height chrome) — so short viewports
+       shrink the board instead of pushing content off-screen. Floored
+       at 220px so a very short (e.g. landscape phone) viewport keeps a
+       playable board and scrolls a little rather than collapsing to 0. */
+    .board-shell { width: max(220px, min(560px, 92vw, calc(100dvh - 23rem))); }
+
+    #touch-controls {
+      grid-template-columns: repeat(3, min(60px, 15vw));
+      grid-template-rows: repeat(3, min(60px, 15vw));
+      gap: min(.5em, 2vw);
+      margin-top: .75em;
+    }
+
+    .hint { margin-top: .5em; }
   }
 </style>
 </head>
