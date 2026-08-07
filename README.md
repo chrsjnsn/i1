@@ -6,8 +6,7 @@ is deployed.
 Single static file, no build step, no dependencies. Open [index.html](index.html) in a
 browser or drop it on any static host.
 
-Live at <https://i1-liart.vercel.app> (Vercel project `i1`, deployed straight from this
-file — not git-connected).
+Live at <https://i1-liart.vercel.app> — Vercel project `i1`, deploying from `main`.
 
 ## Adding a game
 
