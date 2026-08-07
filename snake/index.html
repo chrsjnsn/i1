@@ -133,8 +133,18 @@
      phones — width is capped by dvh, not just vw, so short/wide viewports
      (landscape, small phones) shrink the board instead of overflowing. */
   @media (pointer: coarse) {
+    html {
+      overscroll-behavior: none;
+    }
+
     body {
-      height: 100dvh;
+      /* Fixed + inset (rather than just height: 100dvh) locks the page in
+         place so iOS Safari can't rubber-band/bounce-scroll it even by a
+         few px, which a plain overflow: hidden doesn't fully prevent. */
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      overscroll-behavior: none;
       padding: .75rem;
       display: flex;
       flex-direction: column;
