@@ -37,6 +37,8 @@
     border: 1px solid var(--green-faint);
     box-shadow: inset 0 0 24px rgba(51, 255, 102, .1), var(--glow);
     image-rendering: pixelated;
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
   }
 
   .hint {
@@ -73,6 +75,53 @@
     padding: 0 .35em;
     border-radius: 2px;
   }
+
+  #touch-controls {
+    display: none;
+    grid-template-columns: repeat(3, 60px);
+    grid-template-rows: repeat(3, 60px);
+    gap: .5em;
+    justify-content: center;
+    margin: 1.25em auto 0;
+  }
+
+  @media (pointer: coarse) {
+    #touch-controls { display: grid; }
+  }
+
+  .tc-btn {
+    font: inherit;
+    font-size: 1.3rem;
+    line-height: 1;
+    color: var(--green);
+    background: rgba(51, 255, 102, .06);
+    border: 1px solid var(--green-faint);
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    user-select: none;
+  }
+
+  .tc-btn:active {
+    background: rgba(51, 255, 102, .25);
+    box-shadow: var(--glow);
+  }
+
+  .tc-up { grid-column: 2; grid-row: 1; }
+  .tc-left { grid-column: 1; grid-row: 2; }
+  .tc-right { grid-column: 3; grid-row: 2; }
+  .tc-down { grid-column: 2; grid-row: 3; }
+
+  .touch-only { display: none; }
+  @media (pointer: coarse) {
+    .touch-only { display: block; }
+    .no-touch { display: none; }
+  }
 </style>
 </head>
 <body>
@@ -86,13 +135,22 @@
     <canvas id="board" width="560" height="560"></canvas>
     <div id="overlay" class="overlay">
       <div class="overlay-box line">
-        <p id="overlay-title">press <kbd>space</kbd> to start</p>
-        <p class="small">arrows / wasd to move, space to pause</p>
+        <p id="overlay-title">tap or press <kbd>space</kbd> to start</p>
+        <p class="small no-touch">arrows / wasd to move, space to pause</p>
+        <p class="small touch-only">swipe or use the arrows to move, tap the board to pause</p>
       </div>
     </div>
   </div>
 
-  <p class="hint line">i1:~/snake$ <span class="cursor"></span></p>
+  <div id="touch-controls">
+    <button type="button" class="tc-btn tc-up" data-dx="0" data-dy="-1" aria-label="up">&#9650;</button>
+    <button type="button" class="tc-btn tc-left" data-dx="-1" data-dy="0" aria-label="left">&#9664;</button>
+    <button type="button" class="tc-btn tc-right" data-dx="1" data-dy="0" aria-label="right">&#9654;</button>
+    <button type="button" class="tc-btn tc-down" data-dx="0" data-dy="1" aria-label="down">&#9660;</button>
+  </div>
+
+  <p class="hint line no-touch">i1:~/snake$ <span class="cursor"></span></p>
+  <p class="hint line touch-only">i1:~/snake$ swipe or tap arrows to move, tap board to pause</p>
 </main>
 
 <script>
@@ -165,12 +223,12 @@
   function pause() {
     if (state !== "running") return;
     clearInterval(timer);
-    setState("paused", "paused — <kbd>space</kbd> to resume");
+    setState("paused", "paused — tap or press <kbd>space</kbd> to resume");
   }
 
   function die() {
     clearInterval(timer);
-    setState("dead", `game over — score ${score}<br><span class="small">press <kbd>space</kbd> to retry</span>`);
+    setState("dead", `game over — score ${score}<br><span class="small">tap or press <kbd>space</kbd> to retry</span>`);
     if (score > best) {
       best = score;
       localStorage.setItem(BEST_KEY, String(best));
@@ -274,27 +332,57 @@
     }
   });
 
-  // Swipe support for touch devices.
+  // Tap the board to toggle start/pause, mirroring the space key — the
+  // overlay sits on top of the canvas whenever it's visible (idle/paused/
+  // dead), so it needs its own tap handler rather than relying on the
+  // canvas's, which only receives events once the overlay is hidden.
+  overlay.addEventListener("click", () => start());
+  canvas.addEventListener("click", () => {
+    if (state === "running") pause();
+  });
+
+  // Swipe support for touch devices. Direction is read continuously off
+  // touchmove (rather than waiting for touchend) so a single drag can snake
+  // through several turns, re-basing the reference point after each turn
+  // registers. A real drag exceeds the browser's own tap/click threshold,
+  // so it naturally suppresses the click handler above — no coordination
+  // needed between the two.
+  const SWIPE_THRESHOLD = 24;
   let touchStart = null;
   canvas.addEventListener("touchstart", (e) => {
-    const t = e.changedTouches[0];
+    const t = e.touches[0];
     touchStart = { x: t.clientX, y: t.clientY };
   }, { passive: true });
 
-  canvas.addEventListener("touchend", (e) => {
+  canvas.addEventListener("touchmove", (e) => {
     if (!touchStart) return;
-    const t = e.changedTouches[0];
+    const t = e.touches[0];
     const dx = t.clientX - touchStart.x;
     const dy = t.clientY - touchStart.y;
-    touchStart = null;
-    if (Math.hypot(dx, dy) < 20) return;
+    if (Math.hypot(dx, dy) < SWIPE_THRESHOLD) return;
 
     const candidate = Math.abs(dx) > Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)];
     steer(candidate);
+    touchStart = { x: t.clientX, y: t.clientY };
   }, { passive: true });
 
+  canvas.addEventListener("touchend", () => {
+    touchStart = null;
+  }, { passive: true });
+
+  // On-screen D-pad — precise discrete taps for players who find swiping
+  // fiddly. pointerdown (not click) keeps it responsive and works
+  // uniformly across touch, mouse, and pen.
+  document.querySelectorAll(".tc-btn").forEach((btn) => {
+    const candidate = [Number(btn.dataset.dx), Number(btn.dataset.dy)];
+    btn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      steer(candidate);
+    });
+  });
+
   reset();
-  setState("idle", "press <kbd>space</kbd> to start");
+  setState("idle", "tap or press <kbd>space</kbd> to start");
 })();
 </script>
 </body>
