@@ -119,14 +119,16 @@
   let snake, dir, nextDir, food, score, tickMs, timer, state;
   // state: "idle" | "running" | "paused" | "dead"
 
-  function reset() {
-    snake = [
-      { x: 13, y: 14 },
-      { x: 12, y: 14 },
-      { x: 11, y: 14 },
-    ];
-    dir = { x: 1, y: 0 };
-    nextDir = dir;
+  // Lays the body out trailing behind the head, opposite `initialDir`, so
+  // starting in any direction (including the ones typed before the first
+  // tick) never collides with the snake's own neck.
+  function reset(initialDir = { x: 1, y: 0 }) {
+    dir = initialDir;
+    nextDir = initialDir;
+    snake = [0, 1, 2].map((i) => ({
+      x: 13 - initialDir.x * i,
+      y: 14 - initialDir.y * i,
+    }));
     score = 0;
     tickMs = 130;
     scoreEl.textContent = "0";
@@ -152,9 +154,9 @@
     }
   }
 
-  function start() {
+  function start(initialDir) {
     if (state === "running") return;
-    if (state === "idle" || state === "dead") reset();
+    if (state === "idle" || state === "dead") reset(initialDir);
     setState("running", null);
     clearInterval(timer);
     timer = setInterval(tick, tickMs);
@@ -179,9 +181,14 @@
   function tick() {
     dir = nextDir;
     const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+    const willGrow = head.x === food.x && head.y === food.y;
 
+    // The tail cell is about to be vacated unless we're growing this tick,
+    // so it isn't really an obstacle — checking against it would make the
+    // snake falsely die by "colliding" with a cell it's simultaneously leaving.
+    const body = willGrow ? snake : snake.slice(0, -1);
     const hitWall = head.x < 0 || head.y < 0 || head.x >= GRID || head.y >= GRID;
-    const hitSelf = snake.some((s) => s.x === head.x && s.y === head.y);
+    const hitSelf = body.some((s) => s.x === head.x && s.y === head.y);
     if (hitWall || hitSelf) {
       draw();
       die();
@@ -190,7 +197,7 @@
 
     snake.unshift(head);
 
-    if (head.x === food.x && head.y === food.y) {
+    if (willGrow) {
       score += 10;
       scoreEl.textContent = String(score);
       placeFood();
@@ -241,6 +248,17 @@
     return true;
   }
 
+  // Steer toward `candidate`, starting the game first if needed. A fresh
+  // start orients the snake to face `candidate` directly (see reset), so
+  // the very first key press is never treated as an invalid reversal.
+  function steer(candidate) {
+    if (state === "idle" || state === "dead") {
+      start({ x: candidate[0], y: candidate[1] });
+    } else {
+      setDir(candidate);
+    }
+  }
+
   window.addEventListener("keydown", (e) => {
     if (e.key === " " || e.code === "Space") {
       e.preventDefault();
@@ -252,8 +270,7 @@
     const candidate = DIRS[e.key] || DIRS[e.code];
     if (candidate) {
       e.preventDefault();
-      if (state === "idle" || state === "dead") start();
-      setDir(candidate);
+      steer(candidate);
     }
   });
 
@@ -273,8 +290,7 @@
     if (Math.hypot(dx, dy) < 20) return;
 
     const candidate = Math.abs(dx) > Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)];
-    if (state === "idle" || state === "dead") start();
-    setDir(candidate);
+    steer(candidate);
   }, { passive: true });
 
   reset();
