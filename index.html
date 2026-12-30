@@ -2,104 +2,38 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>i1</title>
-<meta name="description" content="index of games">
-<meta name="color-scheme" content="dark">
-<link rel="stylesheet" href="/crt.css">
-<style>
-  ul {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-
-  li { margin: 0; }
-
-  a::before { content: "› "; color: var(--green-dim); }
-
-  a:hover::before,
-  a:focus-visible::before { color: var(--bg); }
-
-  a .desc { color: var(--green-dim); }
-  a:hover .desc,
-  a:focus-visible .desc { color: var(--bg); }
-</style>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>i1.gg - a little arcade</title>
+<meta name="description" content="Walk around a tiny pixel arcade and play free classic-style games: snake, space shooter, maze chase, falling blocks, brick breaker, minesweeping, solitaire and blackjack.">
+<meta name="theme-color" content="#14121f">
+<link rel="icon" href="/lib/icon.svg" type="image/svg+xml">
+<link rel="preload" href="/lib/i1-pixel.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="/lib/arcade.css">
+<link rel="stylesheet" href="/lib/lobby.css">
 </head>
 <body>
-<main>
-  <p class="line"><span class="prompt"><span class="host">i1</span>:~$ </span><span id="cmd"></span><span id="cmd-cursor" class="cursor"></span></p>
+<h1 class="sr">i1.gg arcade</h1>
+<canvas id="room" aria-hidden="true"></canvas>
 
-  <div id="output" hidden>
-    <ul id="games"></ul>
-    <p id="empty" class="line comment" hidden># nothing here yet</p>
-    <p class="line"><span class="prompt"><span class="host">i1</span>:~$ </span><span class="cursor"></span></p>
+<div class="corner">
+  <button class="btn" id="view" type="button">List</button>
+  <button class="btn" id="mute" type="button" aria-label="Mute sound"></button>
+</div>
+
+<div class="card" id="card" aria-live="polite">
+  <div>
+    <h2 id="card-name"></h2>
+    <p id="card-tag"></p>
   </div>
+  <a class="btn big" id="card-play" href="/snake" hidden>Play</a>
+</div>
+
+<main id="list" hidden>
+  <h2>Pick a game</h2>
+  <ul id="games"></ul>
 </main>
 
-<script>
-  // Add a game here and it shows up in the listing.
-  // `desc` is optional.
-  const GAMES = [
-    { name: "snake", url: "/snake", desc: "the classic" },
-  ];
-
-  const COMMAND = "ls";
-
-  const cmdEl = document.getElementById("cmd");
-  const cmdCursor = document.getElementById("cmd-cursor");
-  const outputEl = document.getElementById("output");
-  const listEl = document.getElementById("games");
-  const emptyEl = document.getElementById("empty");
-
-  function renderListing() {
-    const names = GAMES.map((g) => g.name);
-    const pad = Math.max(0, ...names.map((n) => n.length));
-
-    for (const game of GAMES) {
-      const li = document.createElement("li");
-      li.className = "line";
-
-      const a = document.createElement("a");
-      a.href = game.url;
-      a.textContent = game.name;
-
-      if (game.desc) {
-        const desc = document.createElement("span");
-        desc.className = "desc";
-        desc.textContent = " ".repeat(pad - game.name.length + 3) + game.desc;
-        a.appendChild(desc);
-      }
-
-      li.appendChild(a);
-      listEl.appendChild(li);
-    }
-
-    emptyEl.hidden = GAMES.length > 0;
-    outputEl.hidden = false;
-  }
-
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-  if (reducedMotion) {
-    cmdEl.textContent = COMMAND;
-    cmdCursor.remove();
-    renderListing();
-  } else {
-    let i = 0;
-    const type = () => {
-      cmdEl.textContent = COMMAND.slice(0, ++i);
-      if (i < COMMAND.length) {
-        setTimeout(type, 55 + Math.random() * 60);
-      } else {
-        setTimeout(() => {
-          cmdCursor.remove();
-          renderListing();
-        }, 350);
-      }
-    };
-    setTimeout(type, 500);
-  }
-</script>
+<noscript><p class="nojs">These games need JavaScript turned on.</p></noscript>
+<script type="module" src="/lib/lobby.js"></script>
 </body>
 </html>
